@@ -2219,10 +2219,21 @@ class Build {
                                     }
 
                                     context.withEnv(['BUILD_ARGS=' + openjceplusBuildArgs]) {
-                                        context.sshagent(['83181e25-eea4-4f55-8b3e-e79615733226']) {
-                                            context.withCredentials([context.usernamePassword(credentialsId: '7c1c2c28-650f-49e0-afd1-ca6b60479546', passwordVariable: 'GSKIT_PASSWORD', usernameVariable: 'GSKIT_USERNAME')]) {
-                                                context.sh(script: "./${DEFAULTS_JSON['scriptDirectories']['buildfarm']}")
-                                            }
+                                        // github.ibm.com is accessed over https using a GitHub App token (username x-access-token).
+                                        // The credential helper is scoped to github.ibm.com and passed to all child git processes via GIT_CONFIG_* env vars.
+                                        context.withCredentials([
+                                            context.usernamePassword(credentialsId: 'ghe-app-hyc', passwordVariable: 'GHAPP_TOKEN', usernameVariable: 'GHAPP_USER'),
+                                            context.usernamePassword(credentialsId: '7c1c2c28-650f-49e0-afd1-ca6b60479546', passwordVariable: 'GSKIT_PASSWORD', usernameVariable: 'GSKIT_USERNAME')
+                                        ]) {
+                                            context.sh(script: """
+                                                export GIT_TERMINAL_PROMPT=0
+                                                export GIT_CONFIG_COUNT=2
+                                                export GIT_CONFIG_KEY_0=credential.https://github.ibm.com.helper
+                                                export GIT_CONFIG_VALUE_0=
+                                                export GIT_CONFIG_KEY_1=credential.https://github.ibm.com.helper
+                                                export GIT_CONFIG_VALUE_1='!f() { echo username=x-access-token; echo "password=\${GHAPP_TOKEN}"; }; f'
+                                                ./${DEFAULTS_JSON['scriptDirectories']['buildfarm']}
+                                            """)
                                         }
                                     }
                                 } else {
